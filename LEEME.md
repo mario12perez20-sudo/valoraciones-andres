@@ -17,8 +17,12 @@ link donde ven su progreso, sin usuario ni clave.
 3. Cuando termine de crearse: menú izquierdo **SQL Editor** → **New query** →
    pega TODO el contenido de [`supabase/schema.sql`](supabase/schema.sql) → **Run**.
    Debe decir "Success".
+   Luego, en otra consulta, pega y corre [`supabase/002_admins_compartidos.sql`](supabase/002_admins_compartidos.sql)
+   (hace que todos los administradores vean todos los clientes).
 4. **Authentication → Users → Add user → Create new user**: el correo y la clave de
-   Andrés (marca *Auto Confirm User*). Ese es su acceso a la web.
+   cada administrador (marca *Auto Confirm User*). Ese es su acceso a la web.
+   La primera vez que entra, la web le pregunta su nombre; así sale en cada cliente
+   como «A cargo de Mario». Todos los administradores ven y editan todos los clientes.
 5. **Authentication → Sign In / Providers**: desactiva **Allow new users to sign up**,
    para que nadie más pueda crearse una cuenta.
 6. **Project Settings → API** (o el botón **Connect**): copia

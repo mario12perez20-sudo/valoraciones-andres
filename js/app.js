@@ -26,6 +26,18 @@
 
   const etiquetaVal = (i) => (i === 0 ? "Inicio" : `Mes ${i * 3}`);
 
+  // ---------- administradores ----------
+  let ADMINS = [], YO = null;
+  const nombreAdmin = (id) => ADMINS.find((a) => a.id === id)?.nombre || "sin asignar";
+  const varios = () => ADMINS.length > 1;
+  async function cargarAdmins() {
+    [ADMINS, YO] = await Promise.all([DB.admins(), DB.miId()]);
+    const yo = document.getElementById("yo");
+    const mio = ADMINS.find((a) => a.id === YO);
+    yo.hidden = DB.demo || !mio;
+    if (mio) yo.textContent = mio.nombre;
+  }
+
   // Comprime la foto en el celular antes de subirla (más rápida y ocupa poco)
   async function comprimir(file, max = DB.demo ? 640 : 1280, calidad = 0.82) {
     let src;
@@ -56,6 +68,9 @@
       }
       window.scrollTo(0, 0);
       if (p[0] === "login") return vLogin();
+      await cargarAdmins();
+      if (!DB.demo && !ADMINS.some((a) => a.id === YO)) return vPerfil(true);
+      if (p[0] === "perfil") return vPerfil(false);
       if (!p.length) return vClientes();
       if (p[0] === "nuevo-cliente") return vClienteForm(null);
       if (p[0] === "c" && p[1]) {
@@ -99,6 +114,30 @@
     };
   }
 
+  // ---------- Nombre del administrador ----------
+  function vPerfil(primeraVez) {
+    const mio = ADMINS.find((a) => a.id === YO);
+    $app.innerHTML = `
+      ${primeraVez ? "" : '<a class="volver" href="#/">← Mis clientes</a>'}
+      <div class="login card">
+        <h1>${primeraVez ? "¿Cómo te llamas?" : "Tu nombre"}</h1>
+        <p class="muted">Así te verán los demás administradores, por ejemplo: <b>«A cargo de ${esc(mio?.nombre || "Mario")}»</b>.</p>
+        <form id="f">
+          <label>Nombre<input name="nombre" required maxlength="40" autocomplete="given-name" value="${esc(mio?.nombre)}"></label>
+          <button class="btn primary full" type="submit">${primeraVez ? "Continuar" : "Guardar"}</button>
+        </form>
+      </div>`;
+    document.getElementById("f").onsubmit = async (e) => {
+      e.preventDefault();
+      const b = e.target.querySelector("button"); b.disabled = true;
+      try {
+        await DB.guardarMiNombre(new FormData(e.target).get("nombre").trim());
+        toast("Listo");
+        go("/");
+      } catch (err) { toast(err.message, "error"); b.disabled = false; }
+    };
+  }
+
   // ---------- Lista de clientes ----------
   async function vClientes() {
     cargando();
@@ -112,20 +151,28 @@
     };
     const items = clientes.map((c) => ({ c, ...info(c) }));
     const pendientes = items.filter((x) => x.vencida).length;
+    const mios = clientes.filter((c) => c.owner === YO).length;
+    let filtro = varios() ? (localStorage.getItem("filtro-clientes") || "todos") : "todos";
 
     $app.innerHTML = `
       <div class="head-row">
-        <div><h1>Mis clientes</h1>
+        <div><h1>${varios() ? "Clientes" : "Mis clientes"}</h1>
           <p class="muted">${clientes.length} cliente${clientes.length === 1 ? "" : "s"}${pendientes ? ` · <b class="rojo">${pendientes} con valoración pendiente</b>` : ""}</p></div>
         <a class="btn primary" href="#/nuevo-cliente">+ Nuevo cliente</a>
       </div>
+      ${varios() && clientes.length ? `
+        <div class="tabs" role="tablist">
+          <button type="button" data-f="todos">Todos <span>${clientes.length}</span></button>
+          <button type="button" data-f="mios">A mi cargo <span>${mios}</span></button>
+        </div>` : ""}
       ${clientes.length > 4 ? '<input id="buscar" class="buscar" type="search" placeholder="Buscar cliente…">' : ""}
       <div id="lista" class="lista">
         ${items.length ? items.map(({ c, n, ult, prox, vencida }) => `
-          <a class="cliente-card" href="#/c/${c.id}" data-nombre="${esc(c.nombre.toLowerCase())}">
+          <a class="cliente-card" href="#/c/${c.id}" data-nombre="${esc(c.nombre.toLowerCase())}" data-mio="${c.owner === YO ? 1 : 0}">
             <span class="avatar">${esc(c.nombre.trim().split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase())}</span>
             <span class="cc-txt"><b>${esc(c.nombre)}</b>
-              <small>${n ? `${n} valoración${n === 1 ? "" : "es"} · última ${fmtFecha(ult)}` : "Sin valoraciones todavía"}</small></span>
+              <small>${n ? `${n} valoración${n === 1 ? "" : "es"} · última ${fmtFecha(ult)}` : "Sin valoraciones todavía"}</small>
+              ${varios() ? `<small class="encargado">A cargo de ${esc(c.owner === YO ? "ti" : nombreAdmin(c.owner))}</small>` : ""}</span>
             ${prox ? `<span class="badge ${vencida ? "rojo" : ""}">${vencida ? "Toca valorar" : "Próxima"}<br>${fmtFecha(prox)}</span>` : '<span class="badge rojo">Primera<br>valoración</span>'}
           </a>`).join("") : `
           <div class="vacio card"><h2>Aún no tienes clientes</h2>
@@ -133,10 +180,18 @@
             <a class="btn primary" href="#/nuevo-cliente">+ Agregar cliente</a></div>`}
       </div>`;
     const b = document.getElementById("buscar");
-    if (b) b.oninput = () => {
-      const q = b.value.toLowerCase().trim();
-      document.querySelectorAll(".cliente-card").forEach((el) => { el.hidden = q && !el.dataset.nombre.includes(q); });
+    const aplicar = () => {
+      const q = (b?.value || "").toLowerCase().trim();
+      document.querySelectorAll(".cliente-card").forEach((el) => {
+        el.hidden = (q && !el.dataset.nombre.includes(q)) || (filtro === "mios" && el.dataset.mio !== "1");
+      });
+      document.querySelectorAll(".tabs button").forEach((t) => t.classList.toggle("activo", t.dataset.f === filtro));
     };
+    if (b) b.oninput = aplicar;
+    document.querySelectorAll(".tabs button").forEach((t) => {
+      t.onclick = () => { filtro = t.dataset.f; localStorage.setItem("filtro-clientes", filtro); aplicar(); };
+    });
+    aplicar();
   }
 
   // ---------- Formulario de cliente ----------
@@ -152,6 +207,9 @@
         <label>Correo<input name="correo" type="email" value="${esc(c.correo)}"></label>
         <label>Objetivo<input name="objetivo" placeholder="Ej: bajar grasa, ganar masa muscular…" value="${esc(c.objetivo)}"></label>
         <label>Fecha de inicio del proceso<input name="fecha_inicio" type="date" value="${esc(c.fecha_inicio)}"></label>
+        ${varios() ? `<label>A cargo de<select name="owner">${ADMINS.map((a) => `
+          <option value="${esc(a.id)}" ${a.id === (c.owner || YO) ? "selected" : ""}>${esc(a.nombre)}${a.id === YO ? " (yo)" : ""}</option>`).join("")}
+        </select></label>` : ""}
         <div class="acciones">
           <button class="btn primary" type="submit">Guardar</button>
           ${id ? '<button class="btn peligro" type="button" id="borrar">Eliminar cliente</button>' : ""}
@@ -193,6 +251,7 @@
       <div class="card ficha">
         <div class="head-row">
           <div><h1>${esc(c.nombre)}</h1>
+            ${varios() ? `<p class="encargado">A cargo de <b>${esc(c.owner === YO ? `${nombreAdmin(YO)} (tú)` : nombreAdmin(c.owner))}</b></p>` : ""}
             <p class="muted">${[c.objetivo && `Objetivo: ${esc(c.objetivo)}`, c.fecha_inicio && `Inicio: ${fmtFecha(c.fecha_inicio)}`, c.telefono && `📱 ${esc(c.telefono)}`].filter(Boolean).join(" · ") || "Sin datos adicionales"}</p></div>
           <a class="btn ghost sm" href="#/c/${id}/editar">Editar</a>
         </div>
@@ -221,7 +280,7 @@
         <h2>Valoraciones</h2>
         <div class="card lista-vals">${vals.map((v, i) => `
           <a href="#/c/${id}/v/${v.id}"><b>${etiquetaVal(i)}</b><span>${fmtFecha(v.fecha)}</span>
-            <span class="muted">${num(v.peso) !== null ? `${fmt(v.peso)} kg` : ""}</span><span class="editar">Editar →</span></a>`).reverse().join("")}
+            <span class="muted">${num(v.peso) !== null ? `${fmt(v.peso)} kg` : ""}${varios() && v.owner ? ` · por ${esc(nombreAdmin(v.owner))}` : ""}</span><span class="editar">Editar →</span></a>`).reverse().join("")}
         </div>` : `
         <div class="card vacio"><h2>Sin valoraciones</h2>
           <p class="muted">Registra la valoración de inicio con las medidas, los pliegues y las 3 fotos.</p>

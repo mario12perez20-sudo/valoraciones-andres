@@ -42,6 +42,17 @@ window.DB = (() => {
     },
     async salir() { if (!DEMO) await sb.auth.signOut(); userId = null; },
 
+    // ---------- administradores ----------
+    async miId() { return uid(); },
+    async admins() {
+      if (DEMO) return [{ id: "demo", nombre: "Demo" }];
+      return ok(await sb.from("admins").select("id,nombre").order("nombre"));
+    },
+    async guardarMiNombre(nombre) {
+      if (DEMO) return;
+      ok(await sb.from("admins").upsert({ id: await uid(), nombre }));
+    },
+
     // ---------- clientes ----------
     async clientes() {
       if (DEMO) return load().clientes.sort((a, b) => a.nombre.localeCompare(b.nombre));
@@ -58,6 +69,8 @@ window.DB = (() => {
     async guardarCliente(c) {
       const campos = { nombre: c.nombre, telefono: c.telefono || null, correo: c.correo || null,
         objetivo: c.objetivo || null, fecha_inicio: c.fecha_inicio || null };
+      if (c.owner) campos.owner = c.owner;   // admin a cargo
+      else if (DEMO) campos.owner = "demo";
       if (DEMO) {
         const d = load();
         let row = d.clientes.find((x) => x.id === c.id);
