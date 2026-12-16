@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#111111">
+  <title>Andrés Lemus · Valoraciones</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon.svg">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <a href="#/" class="marca">
+      <img src="icon.svg" alt="" width="34" height="34">
+      <span><b>ANDRÉS LEMUS</b><small>Entrenador personalizado</small></span>
+    </a>
+    <button id="btn-salir" class="btn ghost sm claro" hidden>Salir</button>
+  </header>
+  <div id="demo" class="demo" hidden>
+    MODO DEMO · Los datos solo quedan en este navegador. Falta conectar la base de datos (config.js).
+  </div>
+  <main id="app"></main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
+  <script src="config.js"></script>
+  <script src="js/campos.js"></script>
+  <script src="js/db.js"></script>
+  <script src="js/pdf.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
